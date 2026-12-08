@@ -25,13 +25,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.revenuecat.purchases.ui.revenuecatui.Paywall
 import com.revenuecat.purchases.ui.revenuecatui.PaywallOptions
 import com.revenuecat.purchases.ui.revenuecatui.customercenter.CustomerCenter
-import org.nsh07.pomodoro.R
+import org.jetbrains.compose.resources.painterResource
 import org.nsh07.pomodoro.ui.theme.CustomColors.listItemColors
+import tomato.shared.generated.resources.Res
+import tomato.shared.generated.resources.clear
 
 @Composable
 fun TomatoPlusPaywallDialog(
@@ -55,7 +56,7 @@ fun TomatoPlusPaywallDialog(
                     .padding(16.dp)
             ) {
                 Icon(
-                    painterResource(R.drawable.clear),
+                    painterResource(Res.drawable.clear),
                     null
                 )
             }

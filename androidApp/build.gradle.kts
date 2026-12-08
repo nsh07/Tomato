@@ -145,6 +145,7 @@ dependencies {
     implementation(libs.androidx.adaptive)
     implementation(libs.compose.ui)
     implementation(libs.androidx.material3)
+    implementation(libs.components.resources)
 
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)

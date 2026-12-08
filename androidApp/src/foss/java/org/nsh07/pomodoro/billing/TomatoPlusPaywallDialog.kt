@@ -35,12 +35,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import org.nsh07.pomodoro.R
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.nsh07.pomodoro.ui.theme.LocalAppFonts
+import tomato.shared.generated.resources.Res
+import tomato.shared.generated.resources.bmc
+import tomato.shared.generated.resources.tomato_foss
+import tomato.shared.generated.resources.tomato_foss_desc
 
 @Composable
 fun TomatoPlusPaywallDialog(
@@ -59,20 +62,20 @@ fun TomatoPlusPaywallDialog(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                painterResource(R.drawable.bmc),
+                painterResource(Res.drawable.bmc),
                 null,
                 tint = colorScheme.onSurface
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                stringResource(R.string.tomato_foss),
+                stringResource(Res.string.tomato_foss),
                 style = typography.headlineSmall,
                 fontFamily = LocalAppFonts.current.topBarTitle,
                 color = colorScheme.onSurface
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                stringResource(R.string.tomato_foss_desc, "BuyMeACoffee"),
+                stringResource(Res.string.tomato_foss_desc, "BuyMeACoffee"),
                 textAlign = TextAlign.Center,
                 color = colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp)
@@ -82,7 +85,7 @@ fun TomatoPlusPaywallDialog(
                 onClick = { uriHandler.openUri("https://coff.ee/nsh07") },
                 shapes = ButtonDefaults.shapes()
             ) {
-                Text(stringResource(R.string.bmc))
+                Text(stringResource(Res.string.bmc))
             }
         }
     }

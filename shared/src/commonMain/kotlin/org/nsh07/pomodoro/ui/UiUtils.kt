@@ -34,6 +34,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.window.core.layout.WindowSizeClass
 import org.nsh07.pomodoro.ui.settingsScreen.viewModel.SettingsAction
 
@@ -194,3 +195,19 @@ expect fun Modifier.androidSystemGestureExclusion(): Modifier
 expect fun htmlToAnnotatedString(html: String): AnnotatedString
 
 expect fun Modifier.hideCursor(): Modifier
+
+/**
+ * Default backdrop blur radius applied behind dialogs.
+ */
+val ModalBackdropBlurRadius: Dp = 20.dp
+
+/**
+ * Returns [DialogProperties] configured with a cross-window blur behind the dialog on platforms
+ * that support it (Android 12+).
+ */
+expect fun blurredDialogProperties(
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    usePlatformDefaultWidth: Boolean = true,
+    blurBehindRadius: Dp = ModalBackdropBlurRadius,
+): DialogProperties

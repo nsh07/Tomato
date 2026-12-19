@@ -45,6 +45,8 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -211,3 +213,15 @@ actual fun Modifier.hideCursor(): Modifier {
     // TODO: implement this later
     return this
 }
+
+actual fun blurredDialogProperties(
+    dismissOnBackPress: Boolean,
+    dismissOnClickOutside: Boolean,
+    usePlatformDefaultWidth: Boolean,
+    blurBehindRadius: Dp,
+): DialogProperties = DialogProperties(
+    dismissOnBackPress = dismissOnBackPress,
+    dismissOnClickOutside = dismissOnClickOutside,
+    usePlatformDefaultWidth = usePlatformDefaultWidth,
+    blurBehindRadius = blurBehindRadius,
+)

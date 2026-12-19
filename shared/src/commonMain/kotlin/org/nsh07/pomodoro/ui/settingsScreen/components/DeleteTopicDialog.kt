@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.nsh07.pomodoro.ui.blurredDialogProperties
 import org.nsh07.pomodoro.ui.performConfirm
 import org.nsh07.pomodoro.ui.theme.TomatoTheme
 import tomato.shared.generated.resources.Res
@@ -71,6 +72,7 @@ fun DeleteTopicDialog(
 
     BasicAlertDialog(
         onDismissRequest = onDismiss,
+        properties = blurredDialogProperties(),
         modifier = modifier
     ) {
         Surface(

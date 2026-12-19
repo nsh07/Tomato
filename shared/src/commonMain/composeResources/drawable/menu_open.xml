@@ -1,0 +1,26 @@
+<!--
+  ~ Copyright (c) 2026 Nishant Mishra
+  ~
+  ~ This file is part of Tomato - a minimalist pomodoro timer for Android.
+  ~
+  ~ Tomato is free software: you can redistribute it and/or modify it under the terms of the GNU
+  ~ General Public License as published by the Free Software Foundation, either version 3 of the
+  ~ License, or (at your option) any later version.
+  ~
+  ~ Tomato is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+  ~ the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+  ~ Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License along with Tomato.
+  ~ If not, see <https://www.gnu.org/licenses/>.
+  -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#e3e3e3"
+        android:pathData="M4,18q-0.42,0 -0.71,-0.29Q3,17.43 3,17t0.29,-0.71T4,16L15,16q0.43,0 0.71,0.29T16,17t-0.29,0.71T15,18L4,18ZM18.9,16.3l-3.6,-3.6Q15,12.4 15,12t0.3,-0.7l3.6,-3.6q0.27,-0.27 0.7,-0.27T20.3,7.7t0.28,0.7T20.3,9.1L17.4,12l2.9,2.9q0.28,0.27 0.28,0.7T20.3,16.3q-0.27,0.27 -0.7,0.27T18.9,16.3ZM4,13q-0.42,0 -0.71,-0.29Q3,12.43 3,12t0.29,-0.71T4,11h8q0.43,0 0.71,0.29T13,12t-0.29,0.71T12,13L4,13ZM4,8Q3.58,8 3.29,7.71Q3,7.43 3,7T3.29,6.29T4,6L15,6q0.43,0 0.71,0.29T16,7T15.71,7.71T15,8L4,8Z" />
+</vector>

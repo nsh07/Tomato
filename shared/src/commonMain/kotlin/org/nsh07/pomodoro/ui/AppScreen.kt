@@ -19,7 +19,6 @@ package org.nsh07.pomodoro.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,64 +28,33 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
-import androidx.compose.material3.FloatingToolbarExitDirection
-import androidx.compose.material3.HorizontalFloatingToolbar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.motionScheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.ToggleButtonShapes
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.nsh07.pomodoro.di.FlavorUI
@@ -95,11 +63,9 @@ import org.nsh07.pomodoro.ui.settingsScreen.components.CreateTopicBottomSheet
 import org.nsh07.pomodoro.ui.settingsScreen.viewModel.SettingsViewModel
 import org.nsh07.pomodoro.ui.statsScreen.StatsScreenRoot
 import org.nsh07.pomodoro.ui.statsScreen.viewModel.StatsViewModel
-import org.nsh07.pomodoro.ui.theme.SeededTheme
 import org.nsh07.pomodoro.ui.timerScreen.AlarmDialog
 import org.nsh07.pomodoro.ui.timerScreen.TimerScreen
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerAction
-import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerMode
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerViewModel
 import org.nsh07.pomodoro.utils.onBack
 import tomato.shared.generated.resources.Res
@@ -112,7 +78,6 @@ import tomato.shared.generated.resources.timer
 import tomato.shared.generated.resources.timer_filled
 import tomato.shared.generated.resources.timer_outlined
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppScreen(
     isAODEnabled: Boolean,
@@ -128,16 +93,47 @@ fun AppScreen(
     val currentTopic by timerViewModel.currentTopic.collectAsStateWithLifecycle()
     val isPlus by settingsViewModel.isPlus.collectAsStateWithLifecycle()
 
-    val layoutDirection = LocalLayoutDirection.current
     val motionScheme = motionScheme
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
-    val systemBarsInsets = WindowInsets.systemBars.asPaddingValues()
-    val cutoutInsets = WindowInsets.displayCutout.asPaddingValues()
+    val isMediumOrWider = windowSizeClass
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val isLargeOrWider = windowSizeClass
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND)
 
     val backStack = timerViewModel.rootBackstack
-    val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
-        FloatingToolbarExitDirection.Bottom
+    val currentRoute = backStack.lastOrNull()
+    val isAod = currentRoute is Screen.AOD
+    val showNavigationRail = isMediumOrWider && !isAod
+    val showFloatingNavigationBar = !isMediumOrWider && !isAod
+
+    val railState = rememberWideNavigationRailState(
+        initialValue = if (isLargeOrWider) WideNavigationRailValue.Expanded
+        else WideNavigationRailValue.Collapsed
     )
+    var previousIsLargeOrWider by rememberSaveable { mutableStateOf(isLargeOrWider) }
+
+    LaunchedEffect(isLargeOrWider) {
+        if (previousIsLargeOrWider != isLargeOrWider) {
+            previousIsLargeOrWider = isLargeOrWider
+            railState.snapTo(
+                if (isLargeOrWider) WideNavigationRailValue.Expanded
+                else WideNavigationRailValue.Collapsed
+            )
+        }
+    }
+
+    val baseWindowInsets = LocalContentWindowInsets.current()
+    val railWindowInsets =
+        baseWindowInsets.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
+    val consumedRailWindowInsets = baseWindowInsets.only(WindowInsetsSides.Start)
+    val contentWindowInsets = if (showNavigationRail) {
+        baseWindowInsets.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
+    } else {
+        baseWindowInsets
+    }
+    val provideContentWindowInsets = remember(contentWindowInsets) {
+        @Composable { contentWindowInsets }
+    }
 
     val mainScreens = remember {
         listOf(
@@ -162,6 +158,22 @@ fun AppScreen(
         )
     }
 
+    val onSelectNavItem: (NavItem) -> Unit = remember(backStack) {
+        { item ->
+            val selected = backStack.lastOrNull() == item.route
+            if (!selected) {
+                if (item.route != Screen.Timer) { // Ensure the backstack does not accumulate screens
+                    if (backStack.size < 2) backStack.add(item.route)
+                    else backStack[1] = item.route
+                } else {
+                    if (backStack.size > 1) backStack.removeAt(1)
+                }
+            } else {
+                item.onNavigateHome()
+            }
+        }
+    }
+
     var showPaywall by remember { mutableStateOf(false) }
     val setShowPaywall = remember { { show: Boolean -> showPaywall = show } }
 
@@ -169,221 +181,141 @@ fun AppScreen(
         LocalIsPlus provides isPlus,
         LocalSetShowPaywall provides setShowPaywall
     ) {
-        Scaffold(
-            contentWindowInsets = LocalContentWindowInsets.current(),
-            bottomBar = {
-                AnimatedVisibility(
-                    backStack.last() !is Screen.AOD,
-                    enter = slideInVertically(motionScheme.slowSpatialSpec()) { it },
-                    exit = slideOutVertically(motionScheme.slowSpatialSpec()) { it }
-                ) {
-                    val wide = remember {
-                        windowSizeClass.isWidthAtLeastBreakpoint(
-                            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
-                        )
-                    }
+        Row(modifier = modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = showNavigationRail,
+                enter = expandHorizontally(motionScheme.slowSpatialSpec()) +
+                        fadeIn(motionScheme.defaultEffectsSpec()),
+                exit = shrinkHorizontally(motionScheme.slowSpatialSpec()) +
+                        fadeOut(motionScheme.defaultEffectsSpec())
+            ) {
+                AppNavigationRail(
+                    railState = railState,
+                    mainScreens = mainScreens,
+                    selectedRoute = currentRoute,
+                    onSelectItem = onSelectNavItem,
+                    windowInsets = railWindowInsets
+                )
+            }
 
-                    SeededTheme(currentTopic.color) {
-                        val colorScheme = colorScheme
-                        val focusFraction by animateFloatAsState(
-                            if (uiState.timerMode == TimerMode.FOCUS) 0f else 1f
-                        )
-                        val primary = lerp(colorScheme.primary, colorScheme.tertiary, focusFraction)
-                        val onPrimary =
-                            lerp(colorScheme.onPrimary, colorScheme.onTertiary, focusFraction)
-                        val primaryContainer =
-                            lerp(
-                                colorScheme.primaryContainer,
-                                colorScheme.tertiaryContainer,
-                                focusFraction
-                            )
-                        val onPrimaryContainer =
-                            lerp(
-                                colorScheme.onPrimaryContainer,
-                                colorScheme.onTertiaryContainer,
-                                focusFraction
-                            )
-
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = cutoutInsets.calculateStartPadding(layoutDirection),
-                                    end = cutoutInsets.calculateEndPadding(layoutDirection)
-                                ),
-                            Alignment.Center
+            CompositionLocalProvider(
+                LocalContentWindowInsets provides provideContentWindowInsets
+            ) {
+                Scaffold(
+                    contentWindowInsets = contentWindowInsets,
+                    bottomBar = {
+                        AnimatedVisibility(
+                            visible = showFloatingNavigationBar,
+                            enter = slideInVertically(motionScheme.slowSpatialSpec()) { it },
+                            exit = slideOutVertically(motionScheme.slowSpatialSpec()) { it }
                         ) {
-                            HorizontalFloatingToolbar(
-                                expanded = true,
-                                scrollBehavior = toolbarScrollBehavior,
-                                colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
-                                    toolbarContainerColor = primaryContainer,
-                                    toolbarContentColor = onPrimaryContainer
-                                ),
-                                modifier = Modifier
-                                    .padding(
-                                        top = ScreenOffset,
-                                        bottom = systemBarsInsets.calculateBottomPadding()
-                                                + ScreenOffset
-                                    )
-                                    .zIndex(1f)
-                            ) {
-                                mainScreens.fastForEach { item ->
-                                    val selected by remember { derivedStateOf { backStack.lastOrNull() == item.route } }
-                                    TooltipBox(
-                                        positionProvider =
-                                            TooltipDefaults.rememberTooltipPositionProvider(
-                                                TooltipAnchorPosition.Above
-                                            ),
-                                        tooltip = { PlainTooltip { Text(stringResource(item.label)) } },
-                                        state = rememberTooltipState()
-                                    ) {
-                                        ToggleButton(
-                                            checked = selected,
-                                            onCheckedChange = if (!selected) {
-                                                {
-                                                    if (item.route != Screen.Timer) { // Ensure the backstack does not accumulate screens
-                                                        if (backStack.size < 2) backStack.add(item.route)
-                                                        else backStack[1] = item.route
-                                                    } else {
-                                                        if (backStack.size > 1) backStack.removeAt(1)
-                                                    }
-                                                }
-                                            } else {
-                                                { item.onNavigateHome() }
-                                            },
-                                            colors = ToggleButtonDefaults.colors(
-                                                containerColor = primaryContainer,
-                                                contentColor = onPrimaryContainer,
-                                                checkedContainerColor = primary,
-                                                checkedContentColor = onPrimary
-                                            ),
-                                            shapes = ToggleButtonShapes(
-                                                CircleShape,
-                                                CircleShape,
-                                                CircleShape
-                                            ),
-                                            modifier = Modifier.height(56.dp)
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(
-                                                    painterResource(if (selected) item.selectedIcon else item.unselectedIcon),
-                                                    stringResource(item.label)
-                                                )
-                                                AnimatedVisibility(
-                                                    visible = selected || wide,
-                                                    enter = expandHorizontally(motionScheme.defaultSpatialSpec()),
-                                                    exit = shrinkHorizontally(motionScheme.defaultSpatialSpec())
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(item.label),
-                                                        fontSize = 16.sp,
-                                                        lineHeight = 24.sp,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        overflow = TextOverflow.Clip,
-                                                        modifier = Modifier.padding(start = ButtonDefaults.IconSpacing)
-                                                    )
-                                                }
-                                            }
-                                        }
+                            AppFloatingNavigationBar(
+                                seedColor = currentTopic.color,
+                                timerMode = uiState.timerMode,
+                                mainScreens = mainScreens,
+                                selectedRoute = currentRoute,
+                                onSelectItem = onSelectNavItem
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .let {
+                            if (showNavigationRail) it.consumeWindowInsets(consumedRailWindowInsets)
+                            else it
+                        }
+                ) { contentPadding ->
+                    val aodInteractionSource = remember { MutableInteractionSource() }
+                    SharedTransitionLayout {
+                        NavDisplay(
+                            backStack = backStack,
+                            onBack = backStack::onBack,
+                            transitionSpec = {
+                                fadeIn(motionScheme.defaultEffectsSpec())
+                                    .togetherWith(fadeOut(motionScheme.defaultEffectsSpec()))
+                            },
+                            popTransitionSpec = {
+                                fadeIn(motionScheme.defaultEffectsSpec())
+                                    .togetherWith(fadeOut(motionScheme.defaultEffectsSpec()))
+                            },
+                            predictivePopTransitionSpec = {
+                                fadeIn(motionScheme.defaultEffectsSpec())
+                                    .togetherWith(fadeOut(motionScheme.defaultEffectsSpec()))
+                            },
+                            entryProvider = entryProvider {
+                                entry<Screen.Timer> {
+                                    val topics by settingsViewModel.allTopics.collectAsStateWithLifecycle()
+                                    var showCreateTopicSheet by remember { mutableStateOf(false) }
+
+                                    if (showCreateTopicSheet) {
+                                        CreateTopicBottomSheet(
+                                            topics = topics,
+                                            setShowSheet = { showCreateTopicSheet = it },
+                                            onAction = settingsViewModel::onAction,
+                                            setAsCurrent = true
+                                        )
                                     }
+
+                                    TimerScreen(
+                                        timerState = uiState,
+                                        topics = topics,
+                                        currentTopic = currentTopic,
+                                        contentPadding = contentPadding,
+                                        progress = { progress },
+                                        onAction = timerViewModel::onAction,
+                                        onAddTopic = { showCreateTopicSheet = true },
+                                        onOpenTopicSettings = {
+                                            if (backStack.size < 2) backStack.add(Screen.Settings.Main)
+                                            else backStack[1] = Screen.Settings.Main
+                                            settingsViewModel.backStack.clear()
+                                            settingsViewModel.backStack.add(Screen.Settings.Main)
+                                            settingsViewModel.backStack.add(Screen.Settings.Topics)
+                                        },
+                                        modifier = if (isAODEnabled) Modifier
+                                            .clickable(
+                                                interactionSource = aodInteractionSource,
+                                                onClick = {
+                                                    if (!uiState.timerRunning)
+                                                        timerViewModel.onAction(TimerAction.ToggleTimer)
+                                                    if (backStack.size < 2)
+                                                        backStack.add(Screen.AOD)
+                                                }
+                                            )
+                                        else Modifier
+                                    )
+                                }
+
+                                entry<Screen.AOD> {
+                                    AlwaysOnDisplay(
+                                        timerState = uiState,
+                                        secureAod = settingsState.secureAod,
+                                        progress = { progress },
+                                        modifier = if (isAODEnabled) Modifier
+                                            .clickable(
+                                                interactionSource = aodInteractionSource,
+                                                indication = null,
+                                                onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }
+                                            )
+                                            .hideCursor()
+                                        else Modifier
+                                    )
+                                }
+
+                                entry<Screen.Settings.Main> {
+                                    SettingsScreenRoot(contentPadding = contentPadding)
+                                }
+
+                                entry<Screen.Stats.Main> {
+                                    StatsScreenRoot(
+                                        contentPadding = contentPadding,
+                                        focusGoal = settingsState.focusGoal
+                                    )
                                 }
                             }
-                        }
+                        )
                     }
                 }
-            },
-            modifier = modifier
-        ) { contentPadding ->
-            val aodInteractionSource = remember { MutableInteractionSource() }
-            SharedTransitionLayout {
-                NavDisplay(
-                    backStack = backStack,
-                    onBack = backStack::onBack,
-                    transitionSpec = {
-                        fadeIn(motionScheme.defaultEffectsSpec())
-                            .togetherWith(fadeOut(motionScheme.defaultEffectsSpec()))
-                    },
-                    popTransitionSpec = {
-                        fadeIn(motionScheme.defaultEffectsSpec())
-                            .togetherWith(fadeOut(motionScheme.defaultEffectsSpec()))
-                    },
-                    predictivePopTransitionSpec = {
-                        fadeIn(motionScheme.defaultEffectsSpec())
-                            .togetherWith(fadeOut(motionScheme.defaultEffectsSpec()))
-                    },
-                    entryProvider = entryProvider {
-                        entry<Screen.Timer> {
-                            val topics by settingsViewModel.allTopics.collectAsStateWithLifecycle()
-                            var showCreateTopicSheet by remember { mutableStateOf(false) }
-
-                            if (showCreateTopicSheet) {
-                                CreateTopicBottomSheet(
-                                    topics = topics,
-                                    setShowSheet = { showCreateTopicSheet = it },
-                                    onAction = settingsViewModel::onAction,
-                                    setAsCurrent = true
-                                )
-                            }
-
-                            TimerScreen(
-                                timerState = uiState,
-                                topics = topics,
-                                currentTopic = currentTopic,
-                                contentPadding = contentPadding,
-                                progress = { progress },
-                                onAction = timerViewModel::onAction,
-                                onAddTopic = { showCreateTopicSheet = true },
-                                onOpenTopicSettings = {
-                                    if (backStack.size < 2) backStack.add(Screen.Settings.Main)
-                                    else backStack[1] = Screen.Settings.Main
-                                    settingsViewModel.backStack.clear()
-                                    settingsViewModel.backStack.add(Screen.Settings.Main)
-                                    settingsViewModel.backStack.add(Screen.Settings.Topics)
-                                },
-                                modifier = if (isAODEnabled) Modifier
-                                    .clickable(
-                                        interactionSource = aodInteractionSource,
-                                        onClick = {
-                                            if (!uiState.timerRunning)
-                                                timerViewModel.onAction(TimerAction.ToggleTimer)
-                                            if (backStack.size < 2)
-                                                backStack.add(Screen.AOD)
-                                        }
-                                    )
-                                else Modifier
-                            )
-                        }
-
-                        entry<Screen.AOD> {
-                            AlwaysOnDisplay(
-                                timerState = uiState,
-                                secureAod = settingsState.secureAod,
-                                progress = { progress },
-                                modifier = if (isAODEnabled) Modifier
-                                    .clickable(
-                                        interactionSource = aodInteractionSource,
-                                        indication = null,
-                                        onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }
-                                    )
-                                    .hideCursor()
-                                else Modifier
-                            )
-                        }
-
-                        entry<Screen.Settings.Main> {
-                            SettingsScreenRoot(contentPadding = contentPadding)
-                        }
-
-                        entry<Screen.Stats.Main> {
-                            StatsScreenRoot(
-                                contentPadding = contentPadding,
-                                focusGoal = settingsState.focusGoal
-                            )
-                        }
-                    }
-                )
             }
         }
 

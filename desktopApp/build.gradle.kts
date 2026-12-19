@@ -45,6 +45,10 @@ compose.desktop {
             vendor = "Nishant Mishra"
             licenseFile.set(project.file("../LICENSE"))
 
+            // Required by FileKit / dbus-java-transport-native-unixsocket on Linux
+            // (prevents NoClassDefFoundError: com/sun/security/auth/module/UnixSystem)
+            modules("jdk.security.auth")
+
             targetFormats(
                 TargetFormat.AppImage,
                 TargetFormat.Deb,

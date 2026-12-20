@@ -42,12 +42,12 @@ import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.motionScheme
 import androidx.compose.material3.MaterialTheme.shapes
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -65,7 +65,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,10 +94,7 @@ import org.nsh07.pomodoro.ui.theme.CustomColors.topBarColors
 import org.nsh07.pomodoro.ui.theme.LocalAppFonts
 import org.nsh07.pomodoro.ui.theme.SeededTheme
 import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.PANE_MAX_WIDTH
-import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.bottomListItemShape
-import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.cardShape
-import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.middleListItemShape
-import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.topListItemShape
+import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.segmentedListItemShapes
 import org.nsh07.pomodoro.ui.theme.TomatoTheme
 import org.nsh07.pomodoro.ui.topBarWindowInsets
 import org.nsh07.pomodoro.utils.androidSdkVersionAtLeast
@@ -324,7 +320,11 @@ fun TimerSettings(
                     if (isPlus) {
                         item { Spacer(Modifier.height(12.dp)) }
                         itemsIndexed(switchItems) { index, item ->
-                            ListItem(
+                            SegmentedListItem(
+                                onClick = {
+                                    haptic.performToggle(!item.checked)
+                                    item.onClick(!item.checked)
+                                },
                                 leadingContent = {
                                     Icon(
                                         painterResource(item.icon),
@@ -332,7 +332,7 @@ fun TimerSettings(
                                         modifier = Modifier.padding(top = 4.dp)
                                     )
                                 },
-                                headlineContent = { Text(stringResource(item.label)) },
+                                content = { Text(stringResource(item.label)) },
                                 supportingContent = { Text(stringResource(item.description)) },
                                 trailingContent = {
                                     Switch(
@@ -361,13 +361,8 @@ fun TimerSettings(
                                     )
                                 },
                                 colors = listItemColors,
-                                modifier = Modifier.clip(
-                                    when (index) {
-                                        0 -> topListItemShape
-                                        switchItems.size - 1 -> bottomListItemShape
-                                        else -> middleListItemShape
-                                    }
-                                )
+                                shapes = segmentedListItemShapes(index, switchItems.size),
+                                enabled = item.enabled
                             )
                         }
                     }
@@ -375,11 +370,19 @@ fun TimerSettings(
                     if (androidSdkVersionAtLeast(36)) {
                         item { Spacer(Modifier.height(12.dp)) }
                         item {
-                            ListItem(
+                            SegmentedListItem(
+                                onClick = {
+                                    haptic.performToggle(!settingsState.singleProgressBar)
+                                    onAction(
+                                        SettingsAction.SaveSingleProgressBar(
+                                            !settingsState.singleProgressBar
+                                        )
+                                    )
+                                },
                                 leadingContent = {
                                     Icon(painterResource(Res.drawable.view_day), null)
                                 },
-                                headlineContent = { Text(stringResource(Res.string.session_only_progress)) },
+                                content = { Text(stringResource(Res.string.session_only_progress)) },
                                 supportingContent = {
                                     var expanded by remember { mutableStateOf(false) }
                                     Text(
@@ -422,7 +425,8 @@ fun TimerSettings(
                                     )
                                 },
                                 colors = listItemColors,
-                                modifier = Modifier.clip(cardShape)
+                                shapes = segmentedListItemShapes(0, 1),
+                                enabled = !sessionActive
                             )
                         }
                     }
@@ -432,7 +436,11 @@ fun TimerSettings(
                             PlusDivider()
                         }
                         itemsIndexed(switchItems) { index, item ->
-                            ListItem(
+                            SegmentedListItem(
+                                onClick = {
+                                    haptic.performToggle(!item.checked)
+                                    item.onClick(!item.checked)
+                                },
                                 leadingContent = {
                                     Icon(
                                         painterResource(item.icon),
@@ -440,7 +448,7 @@ fun TimerSettings(
                                         modifier = Modifier.padding(top = 4.dp)
                                     )
                                 },
-                                headlineContent = { Text(stringResource(item.label)) },
+                                content = { Text(stringResource(item.label)) },
                                 supportingContent = { Text(stringResource(item.description)) },
                                 trailingContent = {
                                     Switch(
@@ -469,13 +477,8 @@ fun TimerSettings(
                                     )
                                 },
                                 colors = listItemColors,
-                                modifier = Modifier.clip(
-                                    when (index) {
-                                        0 -> topListItemShape
-                                        switchItems.size - 1 -> bottomListItemShape
-                                        else -> middleListItemShape
-                                    }
-                                )
+                                shapes = segmentedListItemShapes(index, switchItems.size),
+                                enabled = item.enabled
                             )
                         }
                     }

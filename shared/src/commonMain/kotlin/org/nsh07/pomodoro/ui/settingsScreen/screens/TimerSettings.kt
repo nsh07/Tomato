@@ -50,12 +50,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.motionScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
@@ -447,7 +447,8 @@ fun TimerSettings(
                             )
                         },
                         colors = listItemColors,
-                        shapes = segmentedListItemShapes(index, switchItems[0].size)
+                        shapes = segmentedListItemShapes(index, switchItems[0].size),
+                        enabled = item.enabled
                     )
                 }
 
@@ -489,7 +490,8 @@ fun TimerSettings(
                                 )
                             },
                             colors = listItemColors,
-                            shapes = segmentedListItemShapes(index, switchItems[1].size)
+                            shapes = segmentedListItemShapes(index, switchItems[1].size),
+                            enabled = item.enabled
                         )
                     }
                 }
@@ -596,7 +598,8 @@ fun TimerSettings(
                                 )
                             },
                             colors = listItemColors,
-                            shapes = segmentedListItemShapes(index, switchItems[1].size)
+                            shapes = segmentedListItemShapes(index, switchItems[1].size),
+                            enabled = item.enabled
                         )
                     }
                 }

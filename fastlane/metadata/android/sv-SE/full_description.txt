@@ -1,0 +1,12 @@
+<i>Tomato</i> är en minimalistisk Pomodoro-timer för Android baserad på Material 3 Expressive.
+
+Tomato är helt gratis och har öppen källkod, för alltid. Du hittar källkoden och kan rapportera fel eller föreslå funktioner på https://github.com/nsh07/Tomato
+
+<b>Funktioner:</b>
+- Enkelt, minimalistiskt gränssnitt baserat på de senaste riktlinjerna för Material 3 Expressive
+- Detaljerad statistik för arbets- och studietid visas lättbegripligt
+     - Dagens statistik syns direkt
+     - Statistik för senaste veckan och månaden visas i ett lättläst diagram
+     - Ytterligare statistik för veckan och månaden visar när på dagen du är mest produktiv
+- Anpassningsbara timerparametrar
+- Stöd för Live Updates i Android 16

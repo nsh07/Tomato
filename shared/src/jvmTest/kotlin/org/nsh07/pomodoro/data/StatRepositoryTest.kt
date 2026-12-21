@@ -18,6 +18,7 @@
 package org.nsh07.pomodoro.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import kotlin.test.Test
@@ -82,5 +83,28 @@ class StatRepositoryTest : DatabaseTest() {
         val today = topicDao.getStats(work.id).single()
         assertEquals(0L, today.totalFocusTime())
         assertEquals(500L, today.breakTime)
+    }
+
+    @Test
+    fun `per-topic read methods expose unmerged stats and totals`(): Unit = runBlocking {
+        val work = insertTopic("Work")
+        val reading = insertTopic("Reading")
+        val today = LocalDate.now()
+
+        statDao.insertStat(Stat(today.minusDays(1), work.id, 100, 0, 0, 0, 0))
+        repository.addFocusTime(work.id, 1000)
+        repository.addFocusTime(reading.id, 250)
+
+        val todayByTopic = repository.getTodayStatsByTopic().first().associateBy { it.topicId }
+        assertEquals(1000L, todayByTopic[work.id]?.totalFocusTime())
+        assertEquals(250L, todayByTopic[reading.id]?.totalFocusTime())
+
+        val lastTwoDays = repository.getLastNDaysTopicStats(2).first()
+        assertEquals(3, lastTwoDays.size)
+
+        val allTimeByTopic =
+            repository.getAllTimeFocusTimeByTopic().first().associateBy { it.topicId }
+        assertEquals(1100L, allTimeByTopic[work.id]?.focusTime)
+        assertEquals(250L, allTimeByTopic[reading.id]?.focusTime)
     }
 }

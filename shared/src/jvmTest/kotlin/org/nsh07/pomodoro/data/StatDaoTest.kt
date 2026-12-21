@@ -106,9 +106,9 @@ class StatDaoTest : DatabaseTest() {
                     summed.focusTimeQ3,
                     summed.focusTimeQ4,
                     summed.breakTime
+                )
             )
-        )
-    }
+        }
 
     @Test
     fun `adding times keeps each topic's row separate`(): Unit = runBlocking {
@@ -209,4 +209,63 @@ class StatDaoTest : DatabaseTest() {
 
         assertEquals(15L, average.focusTimeQ1)
     }
+
+    @Test
+    fun `the last N days topic stats return unmerged rows ordered by date desc and topicId asc`(): Unit =
+        runBlocking {
+            val work = insertTopic("Work")
+            val reading = insertTopic("Reading")
+
+            statDao.insertStat(stat("2026-03-12", reading.id, 2, 0, 0, 0, 2))
+            statDao.insertStat(stat("2026-03-12", work.id, 1, 0, 0, 0, 1))
+            statDao.insertStat(stat("2026-03-13", work.id, 4, 0, 0, 0, 4))
+
+            val stats = statDao.getLastNDaysTopicStats(7).first()
+
+            assertContentEquals(
+                listOf(
+                    LocalDate.parse("2026-03-13") to work.id,
+                    LocalDate.parse("2026-03-12") to work.id,
+                    LocalDate.parse("2026-03-12") to reading.id
+                ),
+                stats.map { it.date to it.topicId }
+            )
+            assertContentEquals(listOf(4L, 1L, 2L), stats.map { it.totalFocusTime() })
+        }
+
+    @Test
+    fun `the last N days topic stats limit counts distinct dates, not topic rows`(): Unit =
+        runBlocking {
+            val work = insertTopic("Work")
+            val reading = insertTopic("Reading")
+
+            listOf("2026-03-12", "2026-03-13", "2026-03-14").forEach { date ->
+                statDao.insertStat(stat(date, work.id, 1, 0, 0, 0, 0))
+                statDao.insertStat(stat(date, reading.id, 2, 0, 0, 0, 0))
+            }
+
+            val stats = statDao.getLastNDaysTopicStats(2).first()
+
+            assertEquals(4, stats.size)
+            assertContentEquals(
+                listOf(LocalDate.parse("2026-03-14"), LocalDate.parse("2026-03-13")),
+                stats.map { it.date }.distinct()
+            )
+        }
+
+    @Test
+    fun `the all time focus time by topic groups per topic and excludes break time`(): Unit =
+        runBlocking {
+            val work = insertTopic("Work")
+            val reading = insertTopic("Reading")
+
+            statDao.insertStat(stat("2026-03-12", work.id, 1, 2, 3, 4, 99))
+            statDao.insertStat(stat("2026-03-13", work.id, 5, 0, 0, 0, 50))
+            statDao.insertStat(stat("2026-03-13", reading.id, 7, 1, 0, 0, 99))
+
+            val totals = statDao.getAllTimeFocusTimeByTopic().first().associateBy { it.topicId }
+
+            assertEquals(15L, totals[work.id]?.focusTime)
+            assertEquals(8L, totals[reading.id]?.focusTime)
+        }
 }

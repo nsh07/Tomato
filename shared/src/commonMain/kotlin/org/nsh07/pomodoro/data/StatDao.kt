@@ -160,6 +160,17 @@ interface StatDao {
     fun getLastNDaysStats(n: Int): Flow<List<Stat>>
 
     @Query(
+        """
+        SELECT * FROM stat
+        WHERE date IN (
+            SELECT DISTINCT date FROM stat ORDER BY date DESC LIMIT :n
+        )
+        ORDER BY date DESC, topicId ASC
+        """
+    )
+    fun getLastNDaysTopicStats(n: Int): Flow<List<Stat>>
+
+    @Query(
         "SELECT " +
                 "    CAST(AVG(focusTimeQ1) AS INTEGER) AS focusTimeQ1," +
                 "    CAST(AVG(focusTimeQ2) AS INTEGER) AS focusTimeQ2," +
@@ -188,6 +199,17 @@ interface StatDao {
 
     @Query("SELECT SUM(focusTimeQ1 + focusTimeQ2 + focusTimeQ3 + focusTimeQ4) FROM stat")
     fun getAllTimeTotalFocusTime(): Flow<Long?>
+
+    @Query(
+        """
+        SELECT
+            topicId,
+            SUM(focusTimeQ1 + focusTimeQ2 + focusTimeQ3 + focusTimeQ4) as focusTime
+        FROM stat
+        GROUP BY topicId
+        """
+    )
+    fun getAllTimeFocusTimeByTopic(): Flow<List<TopicFocusTime>>
 
     @Query("DELETE FROM stat")
     suspend fun clearAll()

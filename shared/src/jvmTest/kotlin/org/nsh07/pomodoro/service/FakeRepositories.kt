@@ -29,6 +29,7 @@ import org.nsh07.pomodoro.data.Stat
 import org.nsh07.pomodoro.data.StatRepository
 import org.nsh07.pomodoro.data.StatTime
 import org.nsh07.pomodoro.data.Topic
+import org.nsh07.pomodoro.data.TopicFocusTime
 import org.nsh07.pomodoro.data.TopicRepository
 import java.time.LocalDate
 
@@ -53,11 +54,17 @@ class FakeStatRepository : StatRepository {
 
     override fun getTodayStat(): Flow<Stat?> = flowOf(null)
 
+    override fun getTodayStatsByTopic(): Flow<List<Stat>> = flowOf(emptyList())
+
     override fun getLastNDaysStats(n: Int): Flow<List<Stat>> = flowOf(emptyList())
+
+    override fun getLastNDaysTopicStats(n: Int): Flow<List<Stat>> = flowOf(emptyList())
 
     override fun getLastNDaysAverageFocusTimes(n: Int): Flow<StatTime?> = flowOf(null)
 
     override fun getAllTimeTotalFocusTime(): Flow<Long?> = flowOf(focusTime)
+
+    override fun getAllTimeFocusTimeByTopic(): Flow<List<TopicFocusTime>> = flowOf(emptyList())
 
     override suspend fun getLastDate(): LocalDate? = null
 

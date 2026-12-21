@@ -65,3 +65,8 @@ data class StatTime(
     val focusTimeQ4: Long,
     val breakTime: Long,
 )
+
+data class TopicFocusTime(
+    val topicId: Long,
+    val focusTime: Long
+)

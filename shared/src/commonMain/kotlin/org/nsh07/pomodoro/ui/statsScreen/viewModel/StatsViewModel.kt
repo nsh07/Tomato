@@ -32,16 +32,22 @@ import com.patrykandpatrick.vico.compose.cartesian.data.columnModel
 import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
 import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.nsh07.pomodoro.data.Stat
 import org.nsh07.pomodoro.data.StatRepository
+import org.nsh07.pomodoro.data.Topic
 import org.nsh07.pomodoro.data.TopicRepository
 import org.nsh07.pomodoro.di.AppInfo
 import org.nsh07.pomodoro.ui.Screen
@@ -53,9 +59,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-
-/** A chart's scroll offset, as a fraction of its maximum, and its zoom factor. */
-data class ChartViewport(val scrollFraction: Float = 1f, val zoom: Float = 0f)
 
 class StatsViewModel(
     private val statRepository: StatRepository,
@@ -108,78 +111,208 @@ class StatsViewModel(
         )
     }
 
+    val topics: StateFlow<List<Topic>> = topicRepository
+        .getAllTopics()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    // Empty set == all topics are selected
+    private val _selectedTopicIds = MutableStateFlow<Set<Long>>(emptySet())
+
+    val selectedTopicIds: StateFlow<Set<Long>> = combine(
+        topics,
+        _selectedTopicIds
+    ) { allTopics, selected ->
+        if (selected.isEmpty()) emptySet()
+        else {
+            val allIds = allTopics.mapTo(linkedSetOf()) { it.id }
+            selected.intersect(allIds) // removes any deleted topics that are still selected
+        }
+    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
+
+    private val effectiveTopicIdsFlow: Flow<Set<Long>> = combine(
+        topics.filter { it.isNotEmpty() },
+        _selectedTopicIds
+    ) { allTopics, selected ->
+        resolveSelectedTopicIds(allTopics, selected)
+    }
+        .distinctUntilChanged()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    private val selectedTopicsFlow: Flow<List<Topic>> = combine(
+        topics.filter { it.isNotEmpty() },
+        effectiveTopicIdsFlow
+    ) { allTopics, effectiveIds ->
+        allTopics.filter { it.id in effectiveIds }
+    }
+        .distinctUntilChanged()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    fun toggleTopic(topicId: Long) {
+        _selectedTopicIds.update { current ->
+            if (topicId in current) current - topicId else current + topicId
+        }
+    }
+
+    fun deselectAllTopics() {
+        _selectedTopicIds.value = emptySet()
+    }
+
     val lastWeekChartProducer = CartesianChartModelProducer()
     val lastWeekXLabelKey = ExtraStore.Key<List<String>>()
+    val lastWeekTopicMetaKey = ExtraStore.Key<Map<Long, TopicChartMeta>>()
 
     val lastMonthChartProducer = CartesianChartModelProducer()
     val lastMonthXLabelKey = ExtraStore.Key<List<String>>()
+    val lastMonthTopicMetaKey = ExtraStore.Key<Map<Long, TopicChartMeta>>()
 
     val lastYearChartProducer = CartesianChartModelProducer()
     val lastYearXLabelKey = ExtraStore.Key<List<String>>()
+    val lastYearTopicMetaKey = ExtraStore.Key<Map<Long, TopicChartMeta>>()
 
     private val yearDayFormatter = DateTimeFormatter.ofPattern("d MMM")
 
-    val todayStat = statRepository
-        .getTodayStat()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
+    val todayStat: StateFlow<Stat?> = combine(
+        statRepository.getTodayStatsByTopic(),
+        effectiveTopicIdsFlow
+    ) { rows, selectedIds ->
+        val filtered = rows.filter { it.topicId in selectedIds }
+        if (filtered.isEmpty()) null
+        else Stat(
+            date = filtered.first().date,
+            topicId = Stat.MERGED_TOPIC_ID,
+            focusTimeQ1 = filtered.sumOf { it.focusTimeQ1 },
+            focusTimeQ2 = filtered.sumOf { it.focusTimeQ2 },
+            focusTimeQ3 = filtered.sumOf { it.focusTimeQ3 },
+            focusTimeQ4 = filtered.sumOf { it.focusTimeQ4 },
+            breakTime = filtered.sumOf { it.breakTime }
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
 
-    val allTimeTotalFocus = statRepository
-        .getAllTimeTotalFocusTime()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
+    val allTimeTotalFocus: StateFlow<Long?> = combine(
+        statRepository.getAllTimeFocusTimeByTopic(),
+        effectiveTopicIdsFlow
+    ) { totals, selectedIds ->
+        if (totals.isEmpty()) null
+        else totals.filter { it.topicId in selectedIds }.sumOf { it.focusTime }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
 
-    private val lastWeekStatsFlow = statRepository.getLastNDaysStats(7).filter { it.isNotEmpty() }
+    private val lastWeekTopicStatsFlow = statRepository.getLastNDaysTopicStats(7)
+        .filter { it.isNotEmpty() }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
-    private val lastMonthStatsFlow = statRepository.getLastNDaysStats(31).filter { it.isNotEmpty() }
+    private val lastMonthTopicStatsFlow = statRepository.getLastNDaysTopicStats(31)
+        .filter { it.isNotEmpty() }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
-    private val lastYearStatsFlow = statRepository.getLastNDaysStats(365).filter { it.isNotEmpty() }
+    private val lastYearTopicStatsFlow = statRepository.getLastNDaysTopicStats(365)
+        .filter { it.isNotEmpty() }
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    private val lastWeekStatsFlow = combine(
+        lastWeekTopicStatsFlow,
+        effectiveTopicIdsFlow
+    ) { rows, selectedIds ->
+        mergeStatsByDate(rows, selectedIds)
+    }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    private val lastMonthStatsFlow = combine(
+        lastMonthTopicStatsFlow,
+        effectiveTopicIdsFlow
+    ) { rows, selectedIds ->
+        mergeStatsByDate(rows, selectedIds)
+    }
+        .flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    private val lastYearStatsFlow = combine(
+        lastYearTopicStatsFlow,
+        effectiveTopicIdsFlow
+    ) { rows, selectedIds ->
+        mergeStatsByDate(rows, selectedIds)
+    }
+        .flowOn(Dispatchers.Default)
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
 
     init {
         viewModelScope.launch(Dispatchers.Default) {
-            lastWeekStatsFlow.collect { list ->
-                val reversed = list.reversed()
-                val keys = reversed.map {
-                    it.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
+            combine(lastWeekTopicStatsFlow, selectedTopicsFlow) { rows, selectedTopics ->
+                buildChartSeriesData(rows, selectedTopics)
+            }.collect { data ->
+                if (data.dates.isEmpty() || data.series.isEmpty()) return@collect
+                val keys = data.dates.map {
+                    it.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
                 }
-                val values = reversed.map { it.totalFocusTime() }
+                val topicMeta = buildTopicMetaMap(data.series.map { it.first })
 
                 lastWeekChartProducer.runTransaction {
-                    columnModel { series(values) }
-                    extras { it[lastWeekXLabelKey] = keys }
+                    columnModel {
+                        data.series.forEach { (topic, values) ->
+                            series(y = values, key = topic.id)
+                        }
+                    }
+                    extras {
+                        it[lastWeekXLabelKey] = keys
+                        it[lastWeekTopicMetaKey] = topicMeta
+                    }
                 }
             }
         }
 
         viewModelScope.launch(Dispatchers.Default) {
-            lastMonthStatsFlow.collect { list ->
-                val reversed = list.reversed()
-                val keys = reversed.map { it.date.dayOfMonth.toString() }
-                val values = reversed.map { it.totalFocusTime() }
+            combine(lastMonthTopicStatsFlow, selectedTopicsFlow) { rows, selectedTopics ->
+                buildChartSeriesData(rows, selectedTopics)
+            }.collect { data ->
+                if (data.dates.isEmpty() || data.series.isEmpty()) return@collect
+                val keys = data.dates.map { it.dayOfMonth.toString() }
+                val topicMeta = buildTopicMetaMap(data.series.map { it.first })
 
                 lastMonthChartProducer.runTransaction {
-                    columnModel { series(values) }
-                    extras { it[lastMonthXLabelKey] = keys }
+                    columnModel {
+                        data.series.forEach { (topic, values) ->
+                            series(y = values, key = topic.id)
+                        }
+                    }
+                    extras {
+                        it[lastMonthXLabelKey] = keys
+                        it[lastMonthTopicMetaKey] = topicMeta
+                    }
                 }
             }
         }
 
         viewModelScope.launch(Dispatchers.Default) {
-            lastYearStatsFlow.collect { list ->
-                val reversed = list.reversed()
-                val keys = reversed.map { it.date.format(yearDayFormatter) }
-                val values = reversed.map { it.totalFocusTime() }
+            combine(lastYearTopicStatsFlow, selectedTopicsFlow) { rows, selectedTopics ->
+                buildChartSeriesData(rows, selectedTopics)
+            }.collect { data ->
+                if (data.dates.isEmpty() || data.series.isEmpty()) return@collect
+                val keys = data.dates.map { it.format(yearDayFormatter) }
+                val topicMeta = buildTopicMetaMap(data.series.map { it.first })
 
                 lastYearChartProducer.runTransaction {
-                    lineModel { series(values) }
-                    extras { it[lastYearXLabelKey] = keys }
+                    lineModel {
+                        data.series.forEach { (topic, values) ->
+                            series(y = values, key = topic.id)
+                        }
+                    }
+                    extras {
+                        it[lastYearXLabelKey] = keys
+                        it[lastYearTopicMetaKey] = topicMeta
+                    }
                 }
             }
         }
@@ -187,9 +320,11 @@ class StatsViewModel(
 
     val lastYearMaxFocus: StateFlow<Long> = lastYearStatsFlow
         .map { list ->
-            list.fastMaxBy { it.totalFocusTime() }?.totalFocusTime() ?: Long.MAX_VALUE
+            list.fastMaxBy { it.totalFocusTime() }
+                ?.totalFocusTime()
+                ?.takeIf { it > 0L }
+                ?: Long.MAX_VALUE
         }
-        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -209,7 +344,6 @@ class StatsViewModel(
                     )
                 }
             }
-            .flowOn(Dispatchers.Default)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
@@ -217,19 +351,8 @@ class StatsViewModel(
             )
 
     val lastWeekFocusBreakdownValues: StateFlow<Pair<List<Long>, Long>> =
-        statRepository.getLastNDaysAverageFocusTimes(7)
-            .map {
-                Pair(
-                    listOf(
-                        it?.focusTimeQ1 ?: 0L,
-                        it?.focusTimeQ2 ?: 0L,
-                        it?.focusTimeQ3 ?: 0L,
-                        it?.focusTimeQ4 ?: 0L
-                    ),
-                    it?.breakTime ?: 0L
-                )
-            }
-            .flowOn(Dispatchers.Default)
+        lastWeekStatsFlow
+            .map { computeAverageBreakdown(it, limitDays = 7) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
@@ -239,6 +362,7 @@ class StatsViewModel(
     val lastMonthCalendarData: StateFlow<List<Stat?>> =
         lastMonthStatsFlow
             .map { list ->
+                if (list.isEmpty()) return@map emptyList()
                 val reversedList = list.reversed()
                 buildList {
                     repeat(reversedList.first().date.dayOfWeek.value - DayOfWeek.MONDAY.value) {
@@ -247,7 +371,6 @@ class StatsViewModel(
                     addAll(reversedList)
                 }
             }
-            .flowOn(Dispatchers.Default)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
@@ -255,19 +378,8 @@ class StatsViewModel(
             )
 
     val lastMonthFocusBreakdownValues: StateFlow<Pair<List<Long>, Long>> =
-        statRepository.getLastNDaysAverageFocusTimes(30)
-            .map {
-                Pair(
-                    listOf(
-                        it?.focusTimeQ1 ?: 0L,
-                        it?.focusTimeQ2 ?: 0L,
-                        it?.focusTimeQ3 ?: 0L,
-                        it?.focusTimeQ4 ?: 0L
-                    ),
-                    it?.breakTime ?: 0L
-                )
-            }
-            .flowOn(Dispatchers.Default)
+        lastMonthStatsFlow
+            .map { computeAverageBreakdown(it, limitDays = 30) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
@@ -277,6 +389,7 @@ class StatsViewModel(
     val lastYearFocusHeatmapData: StateFlow<List<Stat?>> =
         lastYearStatsFlow
             .map { list ->
+                if (list.isEmpty()) return@map emptyList()
                 val reversedList = list.reversed()
                 buildList {
                     repeat(reversedList.first().date.dayOfWeek.value - DayOfWeek.MONDAY.value) {
@@ -298,19 +411,8 @@ class StatsViewModel(
             )
 
     val lastYearFocusBreakdownValues: StateFlow<Pair<List<Long>, Long>> =
-        statRepository.getLastNDaysAverageFocusTimes(365)
-            .map {
-                Pair(
-                    listOf(
-                        it?.focusTimeQ1 ?: 0L,
-                        it?.focusTimeQ2 ?: 0L,
-                        it?.focusTimeQ3 ?: 0L,
-                        it?.focusTimeQ4 ?: 0L
-                    ),
-                    it?.breakTime ?: 0L
-                )
-            }
-            .flowOn(Dispatchers.Default)
+        lastYearStatsFlow
+            .map { computeAverageBreakdown(it, limitDays = 365) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),

@@ -98,3 +98,32 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         connection.execSQL("DELETE FROM boolean_preference WHERE key IN ('autostart_next_session', 'dnd_enabled')")
     }
 }
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `focus_app_group` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL COLLATE NOCASE
+            )
+            """.trimIndent()
+        )
+        connection.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_focus_app_group_name` ON `focus_app_group` (`name`)"
+        )
+        connection.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `focus_app_group_package` (
+                `groupId` INTEGER NOT NULL,
+                `packageName` TEXT NOT NULL,
+                PRIMARY KEY(`groupId`, `packageName`),
+                FOREIGN KEY(`groupId`) REFERENCES `focus_app_group`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_focus_app_group_package_groupId` ON `focus_app_group_package` (`groupId`)"
+        )
+    }
+}

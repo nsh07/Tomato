@@ -444,7 +444,8 @@ class TimerManager(
 
         val infiniteLabel = getString(Res.string.infinite)
 
-        if (_timerState.value.timerRunning) setDoNotDisturb(cycles % 2 == 0)
+        if (startNextInterval) setDoNotDisturb(cycles % 2 == 0)
+        else setDoNotDisturb(false)
 
         _timerState.update { intervalStateOf(it, currentTopic, infiniteLabel) }
         time = _timerState.value.totalTime

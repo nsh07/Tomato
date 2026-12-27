@@ -18,7 +18,6 @@
 package org.nsh07.pomodoro.service
 
 import android.annotation.SuppressLint
-import android.app.NotificationManager
 import android.app.Service
 import android.content.ComponentName
 import android.content.Intent
@@ -49,6 +48,8 @@ import org.koin.core.component.KoinComponent
 import org.nsh07.pomodoro.R
 import org.nsh07.pomodoro.data.StateRepository
 import org.nsh07.pomodoro.di.ActivityCallbacks
+import org.nsh07.pomodoro.focusGuard.DndStateCoordinator
+import org.nsh07.pomodoro.focusGuard.FocusGuardController
 import org.nsh07.pomodoro.qsTile.TomatoQSTileService
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerMode
 import org.nsh07.pomodoro.utils.millisecondsToStr
@@ -62,9 +63,10 @@ class TimerService : Service(), KoinComponent {
 
     private val stateRepository: StateRepository by inject()
     private val notificationManager: NotificationManagerCompat by inject()
-    private val notificationManagerService: NotificationManager by inject()
     private val notificationBuilder: NotificationCompat.Builder by inject()
     private val activityCallbacks: ActivityCallbacks by inject()
+    private val dndStateCoordinator: DndStateCoordinator by inject()
+    private val focusGuardController: FocusGuardController by inject()
     private val _timerState by lazy { stateRepository.timerState }
     private val _settingsState by lazy { stateRepository.settingsState }
 
@@ -143,6 +145,7 @@ class TimerService : Service(), KoinComponent {
 
             Actions.RESET.toString() -> skipScope.launch {
                 timerManager.awaitRestore()
+                setDoNotDisturb(false)
                 timerManager.resetTimer(::updateProgressSegments)
                 stopForegroundService()
             }
@@ -192,11 +195,17 @@ class TimerService : Service(), KoinComponent {
 
     /** Takes over a restored session, returning whether there was a running one to take over. */
     private fun resumeRestoredTimer(): Boolean {
-        if (!_timerState.value.timerRunning) return false
+        if (!_timerState.value.timerRunning) {
+            setDoNotDisturb(false)
+            return false
+        }
 
         startForegroundService()
         updateProgressSegments()
         notificationBuilder.clearActions().addTimerActions(this, getString(R.string.stop))
+        if (_timerState.value.timerMode != TimerMode.FOCUS) {
+            setDoNotDisturb(false)
+        }
         timerManager.startLoopIfRunning(
             scope = timerScope,
             onTick = ::onTimerTick,
@@ -508,10 +517,20 @@ class TimerService : Service(), KoinComponent {
     }
 
     private fun setDoNotDisturb(doNotDisturb: Boolean) {
-        if (stateRepository.currentTopic.value.dndEnabled && notificationManagerService.isNotificationPolicyAccessGranted()) {
-            if (doNotDisturb) {
-                notificationManagerService.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-            } else notificationManagerService.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        dndStateCoordinator.applyDnd(
+            enable = doNotDisturb,
+            topicDndEnabled = stateRepository.currentTopic.value.dndEnabled
+        )
+        if (doNotDisturb) {
+            skipScope.launch {
+                focusGuardController.syncTimerState(
+                    timerRunning = true,
+                    timerMode = TimerMode.FOCUS,
+                    triggerInitialNotificationSweep = true
+                )
+            }
+        } else {
+            focusGuardController.releaseAll()
         }
     }
 

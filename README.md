@@ -76,6 +76,20 @@ Authority*](https://www.androidauthority.com/best-new-android-apps-october-2025-
       productive
 - Customizable timer parameters
 - Support for Now Bar/Live Updates on Android 16 and later
+- Optional **Focus Guard** (Android-only): create custom **App Groups** (separate from Topics) to block distracting apps and/or selectively dismiss their notifications while a Focus timer is running
+
+### Focus Guard (Android-only)
+
+Focus Guard is an optional companion to Tomato's existing Topics and system Do Not Disturb (DND) controls:
+
+- **Custom App Groups:** Manually group installed launchable apps (no auto-categorization); apps can belong to multiple groups, and uninstalled apps are handled gracefully.
+- **Session-synced enforcement:** Active only while a Focus timer is running (deactivated automatically during pauses, breaks, completion, cancellation, and across Quick Settings Tile toggles and process recovery). Existing system DND state is preserved and restored when the timer ends.
+- **Permissions & privacy:**
+  - *Accessibility service* (`TYPE_WINDOW_STATE_CHANGED` only, `canRetrieveWindowContent="false"`): detects when an app from an active App Group enters the foreground and displays a Focus Guard screen with a **Return to Focus** action. Screen content is never read. Essential apps (Tomato, launcher, SystemUI, dialer, emergency screens, and Settings) are never blocked.
+  - *Notification access*: inspects only the sender package name and notification key to dismiss notifications from active App Groups. Notification text and contents are never read, stored, or transmitted.
+  - *Package visibility*: uses `<queries>` intent filters (`ACTION_MAIN`/`CATEGORY_LAUNCHER`, `ACTION_MAIN`/`CATEGORY_HOME`, `Settings.ACTION_SETTINGS`) instead of broad `QUERY_ALL_PACKAGES`.
+  - *Battery optimization*: opens Android's battery optimization settings list so users can optionally allow unrestricted background operation (does not request `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`).
+- **Limitations:** App blocking is designed as mindful friction and is not unbypassable. Android only allows third-party apps to dismiss notifications *after* they are posted, so a brief heads-up or sound may still occur—enable Topic DND alongside Focus Guard if you also want silent focus.
 
 ## Translation
 

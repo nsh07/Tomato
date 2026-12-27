@@ -161,4 +161,6 @@ dependencies {
     implementation(libs.koin.android)
 
     implementation(project(":shared"))
+
+    testImplementation(libs.kotlin.test.junit)
 }

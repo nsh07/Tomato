@@ -53,6 +53,8 @@ import org.nsh07.pomodoro.BuildKonfig
 import org.nsh07.pomodoro.settingsScreens
 import org.nsh07.pomodoro.ui.Screen
 import org.nsh07.pomodoro.ui.SettingsNavItem
+import org.nsh07.pomodoro.ui.focusGuard.FocusGuardSettingsEntry
+import org.nsh07.pomodoro.ui.focusGuard.isFocusGuardSupported
 import org.nsh07.pomodoro.ui.mergePaddingValues
 import org.nsh07.pomodoro.ui.settingsScreen.ResetDataDialog
 import org.nsh07.pomodoro.ui.settingsScreen.components.PlusPromo
@@ -161,6 +163,17 @@ fun SettingsMainScreen(
                     selected = currentScreen == item.route,
                     onClick = { onNavigate(item.route) }
                 ) { Text(stringResource(item.label)) }
+            }
+
+            if (isFocusGuardSupported) {
+                item { Spacer(Modifier.height(12.dp)) }
+                item {
+                    FocusGuardSettingsEntry(
+                        selected = currentScreen == Screen.Settings.FocusGuard,
+                        showTrailingArrow = !widthExpanded,
+                        onClick = { onNavigate(Screen.Settings.FocusGuard) }
+                    )
+                }
             }
 
             item { Spacer(Modifier.height(12.dp)) }

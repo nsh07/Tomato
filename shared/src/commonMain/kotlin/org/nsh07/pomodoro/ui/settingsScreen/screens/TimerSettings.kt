@@ -76,6 +76,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.nsh07.pomodoro.data.Topic
 import org.nsh07.pomodoro.data.Topic.Companion.defaultTopic
 import org.nsh07.pomodoro.ui.LocalIsPlus
+import org.nsh07.pomodoro.ui.focusGuard.FocusGuardSessionSection
+import org.nsh07.pomodoro.ui.focusGuard.isFocusGuardSupported
 import org.nsh07.pomodoro.ui.mergePaddingValues
 import org.nsh07.pomodoro.ui.performSegmentTick
 import org.nsh07.pomodoro.ui.performToggle
@@ -135,7 +137,8 @@ fun TimerSettings(
     editingTopic: Topic,
     onAction: (SettingsAction) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenFocusGuard: () -> Unit = {}
 ) {
     val isPlus = LocalIsPlus.current
     val haptic = LocalHapticFeedback.current
@@ -297,6 +300,15 @@ fun TimerSettings(
                             onAction = onAction
                         )
                         Spacer(Modifier.height(14.dp))
+                    }
+
+                    if (isFocusGuardSupported) {
+                        item {
+                            FocusGuardSessionSection(
+                                onOpenFocusGuardSettings = onOpenFocusGuard
+                            )
+                            Spacer(Modifier.height(14.dp))
+                        }
                     }
 
                     item {

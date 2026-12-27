@@ -482,6 +482,24 @@ class TimerManagerTest {
         assertNull(scheduledExpiry)
     }
 
+    @Test
+    fun `expiring from a break into a paused focus interval does not enable dnd`() = runBlocking {
+        timerManager.toggle() // start focus
+        timerManager.skip() // move to running short break
+        clock += topic.shortBreakTime + 1_000L
+
+        val dndCalls = mutableListOf<Boolean>()
+        timerManager.expireIntervalIfDue(
+            onTimerExpired = {},
+            onSkipComplete = {},
+            setDoNotDisturb = { dndCalls += it }
+        )
+
+        assertEquals(TimerMode.FOCUS, stateRepository.timerState.value.timerMode)
+        assertFalse(stateRepository.timerState.value.timerRunning)
+        assertEquals(listOf(false), dndCalls)
+    }
+
     private fun TimerManager.toggle(scope: CoroutineScope = loopScope) = toggleTimer(
         scope = scope,
         onPause = {},

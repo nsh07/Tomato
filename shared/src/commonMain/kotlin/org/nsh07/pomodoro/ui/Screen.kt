@@ -51,6 +51,9 @@ sealed class Screen : NavKey {
 
         @Serializable
         object Topics : Settings()
+
+        @Serializable
+        object FocusGuard : Settings()
     }
 
     @Serializable

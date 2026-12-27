@@ -37,17 +37,21 @@ import org.koin.plugin.module.dsl.viewModel
 import org.nsh07.pomodoro.BuildKonfig
 import org.nsh07.pomodoro.billing.BillingManager
 import org.nsh07.pomodoro.data.AppDatabase
+import org.nsh07.pomodoro.data.AppFocusAppGroupRepository
 import org.nsh07.pomodoro.data.AppPreferenceRepository
 import org.nsh07.pomodoro.data.AppStatRepository
 import org.nsh07.pomodoro.data.AppTopicRepository
 import org.nsh07.pomodoro.data.BackupRestoreManager
 import org.nsh07.pomodoro.data.DesktopBackupRestoreManager
+import org.nsh07.pomodoro.data.FocusAppGroupRepository
 import org.nsh07.pomodoro.data.MIGRATION_2_3
+import org.nsh07.pomodoro.data.MIGRATION_3_4
 import org.nsh07.pomodoro.data.PreferenceRepository
 import org.nsh07.pomodoro.data.SeedDefaultTopicCallback
 import org.nsh07.pomodoro.data.StatRepository
 import org.nsh07.pomodoro.data.StateRepository
 import org.nsh07.pomodoro.data.TopicRepository
+import org.nsh07.pomodoro.focusGuard.FocusGuardController
 import org.nsh07.pomodoro.service.TimerHelper
 import org.nsh07.pomodoro.service.TimerManager
 import org.nsh07.pomodoro.timer.DesktopTimerHelper
@@ -63,6 +67,7 @@ val dbModule = module {
     single { get<AppDatabase>().preferenceDao() }
     single { get<AppDatabase>().statDao() }
     single { get<AppDatabase>().topicDao() }
+    single { get<AppDatabase>().focusAppGroupDao() }
     single { get<AppDatabase>().systemDao() }
 }
 
@@ -85,7 +90,9 @@ val servicesModule = module {
     single<AppInfo> { create(::createAppInfo) }
     single<AppStatRepository>() bind StatRepository::class
     single<AppTopicRepository>() bind TopicRepository::class
+    single<AppFocusAppGroupRepository>() bind FocusAppGroupRepository::class
     single<AppPreferenceRepository>() bind PreferenceRepository::class
+    single<FocusGuardController> { FocusGuardController.None }
     single<StateRepository>()
     single<DesktopTimerHelper>() bind TimerHelper::class
     single<TimerManager> { TimerManager(get(), get(), { System.nanoTime() / 1_000_000L }) }
@@ -113,7 +120,7 @@ private fun createDatabase(): AppDatabase {
         .databaseBuilder<AppDatabase>(name = dbFile.absolutePath)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(MIGRATION_2_3)
+        .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
         .addCallback(SeedDefaultTopicCallback)
         .build()
 }

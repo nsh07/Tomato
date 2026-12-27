@@ -41,6 +41,7 @@ import androidx.navigation3.ui.NavDisplay
 import org.koin.compose.viewmodel.koinViewModel
 import org.nsh07.pomodoro.ui.Screen
 import org.nsh07.pomodoro.ui.calculatePaneScaffoldDirective
+import org.nsh07.pomodoro.ui.focusGuard.FocusGuardScreen
 import org.nsh07.pomodoro.ui.settingsScreen.screens.AboutScreen
 import org.nsh07.pomodoro.ui.settingsScreen.screens.AlarmSettings
 import org.nsh07.pomodoro.ui.settingsScreen.screens.AppearanceSettings
@@ -173,8 +174,19 @@ fun SettingsScreenRoot(
                     topics = topics,
                     editingTopic = editingTopic,
                     onAction = viewModel::onAction,
+                    onOpenFocusGuard = { backStack.onTopLevelNavigate(Screen.Settings.FocusGuard) },
                     onBack = backStack::onBack,
                     modifier = modifier,
+                )
+            }
+
+            entry<Screen.Settings.FocusGuard>(
+                metadata = detailPane()
+            ) {
+                FocusGuardScreen(
+                    contentPadding = contentPadding,
+                    onBack = backStack::onBack,
+                    modifier = modifier
                 )
             }
 

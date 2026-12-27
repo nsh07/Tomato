@@ -251,6 +251,40 @@ class MigrationTest {
             )
         }
     }
+
+    @Test
+    fun `migrating 3 to 4 matches the exported schema and preserves existing data`(): Unit =
+        runBlocking {
+            helper.createDatabase(3).use { db ->
+                db.execSQL(
+                    """
+                    INSERT INTO topic
+                        (id, name, color, shape, focusTime, shortBreakTime, longBreakTime, sessionLength,
+                         autostartNextSession, dndEnabled)
+                    VALUES (1, 'Default', 0, 'COOKIE_7_SIDED', 1500000, 300000, 900000, 4, 0, 0)
+                    """
+                )
+            }
+
+            helper.runMigrationsAndValidate(4, listOf(MIGRATION_3_4)).use { db ->
+                assertEquals(1L, db.selectLong("SELECT COUNT(*) FROM topic"))
+                db.execSQL("PRAGMA foreign_keys = ON")
+                db.execSQL("INSERT INTO focus_app_group (id, name) VALUES (1, 'Social')")
+                db.execSQL(
+                    "INSERT INTO focus_app_group_package (groupId, packageName) VALUES (1, 'com.example.app')"
+                )
+                assertEquals(1L, db.selectLong("SELECT COUNT(*) FROM focus_app_group_package"))
+
+                db.execSQL("DELETE FROM focus_app_group WHERE id = 1")
+                assertEquals(0L, db.selectLong("SELECT COUNT(*) FROM focus_app_group_package"))
+            }
+        }
+
+    @Test
+    fun `migrating 1 to 4 matches the exported schema`(): Unit = runBlocking {
+        helper.createDatabase(1).close()
+        helper.runMigrationsAndValidate(4, listOf(MIGRATION_2_3, MIGRATION_3_4)).close()
+    }
 }
 
 private fun SQLiteConnection.selectLong(sql: String): Long =

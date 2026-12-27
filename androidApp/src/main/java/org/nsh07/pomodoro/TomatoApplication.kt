@@ -32,12 +32,16 @@ import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
 import org.nsh07.pomodoro.billing.initializePurchases
+import org.nsh07.pomodoro.data.StateRepository
 import org.nsh07.pomodoro.di.androidModule
 import org.nsh07.pomodoro.di.dbModule
 import org.nsh07.pomodoro.di.servicesModule
 import org.nsh07.pomodoro.di.viewModels
+import org.nsh07.pomodoro.focusGuard.DndStateCoordinator
+import org.nsh07.pomodoro.focusGuard.FocusGuardController
 import org.nsh07.pomodoro.qsTile.TomatoQSTileService
 import org.nsh07.pomodoro.service.TimerManager
+import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerMode
 
 class TomatoApplication : Application() {
     override fun onCreate() {
@@ -75,6 +79,21 @@ class TomatoApplication : Application() {
         // ask again, and asking before the restore has run would only show it a fresh timer
         CoroutineScope(Dispatchers.Default).launch {
             timerManager.awaitRestore()
+            val stateRepository: StateRepository = get()
+            val focusGuardController: FocusGuardController = get()
+            val dndStateCoordinator: DndStateCoordinator = get()
+            val timerState = stateRepository.timerState.value
+            val isFocusActive = timerState.timerRunning && timerState.timerMode == TimerMode.FOCUS
+            if (isFocusActive) {
+                focusGuardController.syncTimerState(
+                    timerRunning = true,
+                    timerMode = TimerMode.FOCUS
+                )
+            } else {
+                // Ensure stale restrictions/DND are never left stuck after reboot or force-close
+                focusGuardController.releaseAll()
+                dndStateCoordinator.restoreIfSaved()
+            }
             TileService.requestListeningState(
                 this@TomatoApplication,
                 ComponentName(this@TomatoApplication, TomatoQSTileService::class.java)

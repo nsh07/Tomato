@@ -39,6 +39,7 @@ import tomato.shared.generated.resources.backup
 import tomato.shared.generated.resources.backup_40dp
 import tomato.shared.generated.resources.backup_and_restore
 import tomato.shared.generated.resources.backup_dialog_desc
+import tomato.shared.generated.resources.backup_failed
 import tomato.shared.generated.resources.choose_file
 import tomato.shared.generated.resources.choose_folder
 import tomato.shared.generated.resources.exit
@@ -89,6 +90,7 @@ fun BackupBottomSheet(
         buttonText = if (backupState == BackupRestoreState.DONE) stringResource(Res.string.exit)
         else if (selectedFile == null) stringResource(Res.string.choose_folder)
         else stringResource(Res.string.backup),
+        errorText = stringResource(Res.string.backup_failed),
         selectedFile = selectedFile,
         modifier = modifier
     )
@@ -145,6 +147,7 @@ fun BackupBottomSheetPreview() {
         state = when (state) {
             BackupRestoreState.CHOOSE_FILE -> BackupRestoreState.LOADING
             BackupRestoreState.LOADING -> BackupRestoreState.DONE
+            BackupRestoreState.DONE -> BackupRestoreState.ERROR
             else -> BackupRestoreState.CHOOSE_FILE
         }
     }

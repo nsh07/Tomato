@@ -49,6 +49,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -64,6 +65,7 @@ import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.PANE_MAX_WIDTH
 import org.nsh07.pomodoro.ui.theme.TomatoShapeDefaults.segmentedListItemShapes
 import org.nsh07.pomodoro.ui.theme.TomatoTheme
 import org.nsh07.pomodoro.ui.topBarWindowInsets
+import org.nsh07.pomodoro.utils.logError
 import tomato.shared.generated.resources.Res
 import tomato.shared.generated.resources.arrow_back
 import tomato.shared.generated.resources.back
@@ -98,8 +100,16 @@ fun BackupRestoreScreen(
         onStartBackup = {
             scope.launch {
                 backupState = BackupRestoreState.LOADING
-                viewModel.performBackup(it)
-                backupState = BackupRestoreState.DONE
+                backupState = try {
+                    viewModel.performBackup(it)
+                    BackupRestoreState.DONE
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logError("BackupRestoreScreen", "Unable to back up data: ${e.message}")
+                    e.printStackTrace()
+                    BackupRestoreState.ERROR
+                }
             }
         },
         resetBackupState = { backupState = BackupRestoreState.CHOOSE_FILE }

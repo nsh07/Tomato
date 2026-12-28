@@ -30,6 +30,7 @@ import org.nsh07.pomodoro.BuildKonfig
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import kotlin.time.Clock
 
 class AndroidBackupRestoreManager(
@@ -53,13 +54,14 @@ class AndroidBackupRestoreManager(
                 parentDocumentUri,
                 "application/octet-stream", // MIME type
                 "tomato-backup-${Clock.System.now()}.db"
-            )
+            ) ?: throw IOException("Could not create the backup file")
 
-            fileUri?.let {
-                context.contentResolver.openOutputStream(it)?.use { output ->
-                    FileInputStream(dbFile).use { input ->
-                        input.copyTo(output)
-                    }
+            val outputStream = context.contentResolver.openOutputStream(fileUri)
+                ?: throw IOException("Could not open the backup file")
+
+            outputStream.use { output ->
+                FileInputStream(dbFile).use { input ->
+                    input.copyTo(output)
                 }
             }
         }

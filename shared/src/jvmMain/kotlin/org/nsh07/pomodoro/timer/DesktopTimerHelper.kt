@@ -22,12 +22,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.nsh07.pomodoro.data.StateRepository
 import org.nsh07.pomodoro.service.TimerHelper
 import org.nsh07.pomodoro.service.TimerManager
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerAction
+import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerState
 import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopTimerHelper(
@@ -44,6 +48,14 @@ class DesktopTimerHelper(
     private val _settingsState by lazy { stateRepository.settingsState }
 
     private var mp3Player: MP3Player = MP3Player(null)
+
+    private val _completedTimers = MutableSharedFlow<TimerState>(extraBufferCapacity = 1)
+
+    /**
+     * Emits the state of every timer that runs out, as it was before advancing to the next timer.
+     * Skipped timers are not included.
+     */
+    val completedTimers: SharedFlow<TimerState> = _completedTimers.asSharedFlow()
 
     override fun onAction(action: TimerAction) {
         when (action) {
@@ -82,6 +94,7 @@ class DesktopTimerHelper(
                 }
             },
             onTimerExpired = {
+                _completedTimers.tryEmit(_timerState.value)
                 showTimerNotification(complete = true)
             },
             onSkipComplete = { },

@@ -18,18 +18,24 @@
 package org.nsh07.pomodoro
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.rememberTrayState
 import kotlinx.coroutines.flow.update
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.nsh07.pomodoro.data.StateRepository
+import org.nsh07.pomodoro.timer.DesktopTimerHelper
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerAction
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerMode
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerViewModel
@@ -37,6 +43,7 @@ import org.nsh07.pomodoro.utils.OS
 import org.nsh07.pomodoro.utils.currentOS
 import tomato.shared.generated.resources.Res
 import tomato.shared.generated.resources.app_name
+import tomato.shared.generated.resources.completed
 import tomato.shared.generated.resources.focus
 import tomato.shared.generated.resources.infinite
 import tomato.shared.generated.resources.logo
@@ -52,12 +59,14 @@ import tomato.shared.generated.resources.start
 import tomato.shared.generated.resources.stop
 import tomato.shared.generated.resources.stop_alarm
 import tomato.shared.generated.resources.tomato_logo_notification
+import tomato.shared.generated.resources.up_next_notification
 import kotlin.text.Typography.middleDot
 
 @Composable
 fun ApplicationScope.AppSystemTray(
     timerViewModel: TimerViewModel = koinViewModel(),
-    stateRepository: StateRepository = koinInject()
+    stateRepository: StateRepository = koinInject(),
+    timerHelper: DesktopTimerHelper = koinInject()
 ) {
     val timerState by timerViewModel.timerState.collectAsState()
 
@@ -71,11 +80,7 @@ fun ApplicationScope.AppSystemTray(
     val skipString = stringResource(Res.string.skip)
     val stopAlarmString = stringResource(Res.string.stop_alarm)
 
-    val timerModeStr = when (timerState.timerMode) {
-        TimerMode.SHORT_BREAK -> stringResource(Res.string.short_break)
-        TimerMode.LONG_BREAK -> stringResource(Res.string.long_break)
-        else -> stringResource(Res.string.focus)
-    }
+    val timerModeStr = stringResource(timerState.timerMode.label)
 
     val remainingTime by stateRepository.time.collectAsState()
     val remainingTimeS by remember {
@@ -91,8 +96,28 @@ fun ApplicationScope.AppSystemTray(
         else Res.drawable.tomato_logo_notification
     )
 
+    val trayState = rememberTrayState()
+
+    LaunchedEffect(timerHelper, trayState) {
+        timerHelper.completedTimers.collect { completedTimer ->
+            trayState.sendNotification(
+                Notification(
+                    title = "${getString(completedTimer.timerMode.label)} $middleDot ${
+                        getString(Res.string.completed)
+                    }",
+                    message = getString(
+                        Res.string.up_next_notification,
+                        getString(completedTimer.nextTimerMode.label),
+                        completedTimer.nextTimeStr
+                    )
+                )
+            )
+        }
+    }
+
     Tray(
         icon = trayIcon,
+        state = trayState,
         tooltip = stringResource(Res.string.app_name),
         onAction = { stateRepository.windowVisible.update { true } }
     ) {
@@ -119,3 +144,10 @@ fun ApplicationScope.AppSystemTray(
         Item(quitTomato, onClick = ::exitApplication)
     }
 }
+
+private val TimerMode.label: StringResource
+    get() = when (this) {
+        TimerMode.SHORT_BREAK -> Res.string.short_break
+        TimerMode.LONG_BREAK -> Res.string.long_break
+        else -> Res.string.focus
+    }
